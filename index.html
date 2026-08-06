@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Compress & Crop Image</title>
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com">
+    </script>
+
+    <!-- Library browser-image-compression -->
+    <script src="https://unpkg.com/browser-image-compression@2.0.2/dist/browser-image-compression.js">
+    </script>
+
+    <style>
+        .upload-area {
+            border: 2.5px dashed #cbd5e1;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .upload-area:hover,
+        .upload-area.dragover {
+            border-color: #4f46e5;
+            background-color: #eef2ff;
+            transform: scale(1.005);
+        }
+
+        .preview-container {
+            position: relative;
+            overflow: hidden;
+            background: #f1f5f9;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 0.75rem;
+            transition: border-color 0.3s;
+        }
+        .preview-container:focus-within {
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+        }
+
+        .preview-container img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .preview-container canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: auto;
+            touch-action: none;
+            cursor: crosshair;
+            display: block;
+            z-index: 10;
+        }
+
+        .preview-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            min-height: 260px;
+            color: #94a3b8;
+            padding: 20px;
+            position: absolute;
+            inset: 0;
+            background: #f1f5f9;
+        }
+        .preview-placeholder .icon {
+            font-size: 3.5rem;
+            margin-bottom: 10px;
+            opacity: 0.7;
+        }
+
+        .progress-bar-bg {
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 99px;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #4f46e5, #818cf8, #4f46e5);
+            background-size: 200% 100%;
+            border-radius: 99px;
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            animation: shimmer 2s ease-in-out infinite;
+        }
+        @keyframes shimmer {
+            0% {
+                background-position: 200% 0;
+            }
+            100% {
+                background-position: -200% 0;
+            }
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(120px);
+            background: #0f172a;
+            color: white;
+            padding: 14px 32px;
+            border-radius: 14px;
+            font-weight: 500;
+            font-size: 0.9rem;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 9999;
+            max-width: 92%;
+            text-align: center;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .toast.error {
+            background: #dc2626;
+        }
+        .toast.success {
+            background: #059669;
+        }
+        .toast.info {
+            background: #4f46e5;
+        }
+
+        .card-hover {
+            transition: box-shadow 0.3s, transform 0.2s;
+        }
+        .card-hover:hover {
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.04);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 99px;
+            background: #e2e8f0;
+            outline: none;
+            transition: background 0.2s;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            cursor: pointer;
+            transition: all 0.15s;
+            box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3);
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            box-shadow: 0 4px 16px rgba(79, 70, 229, 0.4);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3);
+        }
+
+        .btn-primary {
+            background: #4f46e5;
+            color: white;
+            box-shadow: 0 4px 16px rgba(79, 70, 229, 0.25);
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: #4338ca;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 30px rgba(79, 70, 229, 0.35);
+        }
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .btn-success {
+            background: #059669;
+            color: white;
+            box-shadow: 0 4px 16px rgba(5, 150, 105, 0.25);
+        }
+        .btn-success:hover {
+            background: #047857;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 30px rgba(5, 150, 105, 0.35);
+        }
+        .btn-outline {
+            background: transparent;
+            color: #475569;
+            border: 1.5px solid #cbd5e1;
+        }
+        .btn-outline:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+        .btn-danger-outline {
+            background: transparent;
+            color: #dc2626;
+            border: 1.5px solid #fca5a5;
+        }
+        .btn-danger-outline:hover {
+            background: #fef2f2;
+            border-color: #dc2626;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 12px;
+            border-radius: 99px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+        }
+
+        /* Result container - dynamic aspect ratio */
+        .result-image-container {
+            background: #f1f5f9;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 160px;
+            border: 1.5px solid #e2e8f0;
+            width: 100%;
+            position: relative;
+        }
+        .result-image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        .result-image-container .aspect-wrapper {
+            width: 100%;
+            position: relative;
+        }
+        .result-image-container .aspect-wrapper img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        @media (max-width: 640px) {
+            .toast {
+                padding: 12px 20px;
+                font-size: 0.8rem;
+                bottom: 20px;
+            }
+            .preview-container {
+                aspect-ratio: 4 / 3;
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 font-sans antialiased p-3 sm:p-5 min-h-screen flex items-start justify-center">
+
+    <div class="w-full max-w-6xl mx-auto">
+
+        <!-- HEADER -->
+        <header class="bg-gradient-to-br from-indigo-600 via-indigo-700 to-indigo-800 text-white rounded-2xl shadow-xl p-6 sm:p-8 mb-6 text-center relative overflow-hidden">
+            <div class="absolute inset-0 opacity-10 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgdmlld0JveD0iMCAwIDYwIDYwIj48cGF0aCBkPSJNMzAgMTBhMjAgMjAgMCAxIDAgMCA0MCAyMCAyMCAwIDAgMCAwLTQweiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIi8+PC9zdmc+')] bg-repeat"></div>
+            <div class="relative z-10">
+                <div class="flex items-center justify-center gap-3 mb-1">
+                    <span class="text-4xl">🖼️</span>
+                    <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">Compress &amp; Crop</h1>
+                </div>
+                <p class="text-indigo-100 text-sm sm:text-base max-w-md mx-auto">
+                    Unggah gambar, pilih area crop, lalu kompres ke format pilihan Anda
+                </p>
+                <p class="text-indigo-200/80 text-xs mt-2 flex items-center justify-center gap-1">
+                    <span>📐</span> Gambar fit penuh (autofit) · Dimensi asli di panel detail
+                </p>
+            </div>
+        </header>
+
+        <!-- UPLOAD CARD -->
+        <div id="uploadCard" class="bg-white rounded-2xl shadow-md p-5 sm:p-7 mb-6 border border-slate-200/70 card-hover">
+            <div id="uploadArea" class="upload-area rounded-xl p-8 sm:p-12 text-center cursor-pointer transition relative">
+                <div class="text-5xl mb-3">📤</div>
+                <h3 class="text-lg font-semibold text-slate-700">Seret &amp; Lepas gambar di sini</h3>
+                <p class="text-slate-500 text-sm mt-0.5">atau klik untuk memilih file</p>
+                <div class="flex flex-wrap justify-center gap-2 mt-3">
+                    <span class="bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-xs font-medium">JPG</span>
+                    <span class="bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-xs font-medium">PNG</span>
+                    <span class="bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-xs font-medium">WebP</span>
+                    <span class="bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-xs font-medium">GIF</span>
+                    <span class="bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-xs font-medium">SVG</span>
+                </div>
+                <input type="file" id="fileInput" accept="image/*" class="hidden" />
+            </div>
+        </div>
+
+        <!-- DETAILS -->
+        <div id="detailsCard" class="bg-white rounded-2xl shadow-md p-5 sm:p-7 mb-6 border border-slate-200/70 card-hover hidden">
+            <div class="flex items-center gap-2 text-slate-700 font-semibold text-sm sm:text-base mb-3">
+                <span>📋</span> Detail Gambar
+                <span class="badge bg-indigo-50 text-indigo-700">Info</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Nama</span>
+                    <p class="text-sm font-medium text-slate-800 break-all" id="fileName">-</p>
+                </div>
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Ukuran</span>
+                    <p class="text-sm font-medium text-slate-800" id="fileSize">-</p>
+                </div>
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Dimensi Asli</span>
+                    <p class="text-sm font-medium text-slate-800" id="fileDimensions">-</p>
+                </div>
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Tipe</span>
+                    <p class="text-sm font-medium text-slate-800" id="fileType">-</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- EDITOR -->
+        <div id="editorCard" class="bg-white rounded-2xl shadow-md p-5 sm:p-7 mb-6 border border-slate-200/70 card-hover hidden">
+            <div class="flex items-center gap-2 text-slate-700 font-semibold text-sm sm:text-base mb-4">
+                <span>✂️</span> Crop &amp; Kompresi
+                <span class="badge bg-indigo-50 text-indigo-700">Editor</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">📐 Aspect Ratio</label>
+                    <select id="aspectRatio" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white transition">
+                        <option value="free">Bebas (Free)</option>
+                        <option value="1:1">1 : 1 (Persegi)</option>
+                        <option value="4:3">4 : 3</option>
+                        <option value="3:2">3 : 2</option>
+                        <option value="16:9">16 : 9</option>
+                        <option value="5:4">5 : 4</option>
+                        <option value="original">Asli (Original)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">💾 Output Format</label>
+                    <select id="outputFormat" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white transition">
+                        <option value="image/jpeg">JPG / JPEG</option>
+                        <option value="image/png">PNG</option>
+                        <option value="image/webp">WebP</option>
+                        <option value="image/gif">GIF</option>
+                        <option value="image/svg+xml">SVG</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">🔽 Kualitas Kompresi</label>
+                    <div class="flex items-center gap-3">
+                        <input type="range" id="qualityRange" min="10" max="100" value="85" class="flex-1" />
+                        <span class="bg-indigo-50 text-indigo-700 font-bold text-sm px-3 py-1 rounded-lg min-w-[48px] text-center" id="qualityDisplay">85%</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">* Kualitas hanya berlaku untuk JPG, WebP, dan GIF</p>
+                </div>
+                <div class="flex items-end justify-end">
+                    <button id="resetCropBtn" class="btn-danger-outline px-4 py-2 rounded-xl text-sm font-medium transition flex items-center gap-1.5">
+                        ↺ Reset Crop
+                    </button>
+                </div>
+            </div>
+
+            <!-- PREVIEW -->
+            <div class="preview-container mt-4" id="previewContainer" tabindex="0">
+                <img id="previewImage" src="" alt="Preview" style="display:none;" />
+                <canvas id="cropCanvas"></canvas>
+                <div class="preview-placeholder" id="previewPlaceholder">
+                    <span class="icon">🖼️</span>
+                    <p class="text-sm font-medium">Gambar akan ditampilkan di sini</p>
+                    <p class="text-xs text-slate-400 mt-1">Klik & seret untuk membuat area crop</p>
+                </div>
+            </div>
+
+            <!-- Crop info -->
+            <div class="flex flex-wrap items-center gap-2 mt-3 text-slate-600 text-sm">
+                <span class="bg-slate-100 px-3 py-1.5 rounded-full flex items-center gap-1.5">
+                    <span>🟦</span> Crop: <span id="cropCoord" class="font-medium text-slate-800">Belum dipilih</span>
+                </span>
+                <span class="bg-slate-100 px-3 py-1.5 rounded-full flex items-center gap-1.5">
+                    <span>📏</span> <span id="cropSize" class="font-medium text-slate-800">-</span>
+                </span>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex flex-wrap gap-3 mt-4">
+                <button id="processBtn" class="btn-primary px-6 py-2.5 rounded-xl font-semibold transition flex-1 min-w-[140px] flex items-center justify-center gap-2 text-sm sm:text-base">
+                    ⚡ Crop &amp; Kompres
+                </button>
+                <button id="resetAllBtn" class="btn-outline px-6 py-2.5 rounded-xl font-semibold transition flex-1 min-w-[100px] text-sm sm:text-base">
+                    🔄 Reset
+                </button>
+            </div>
+
+            <!-- Progress -->
+            <div id="progressWrapper" class="mt-5 hidden">
+                <div class="flex justify-between text-xs text-slate-500 mb-1">
+                    <span id="statusText" class="font-medium text-slate-700">Memulai...</span>
+                    <span id="percentText" class="font-bold text-indigo-600">0%</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div id="progressFill" class="progress-bar-fill" style="width:0%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RESULT - dynamic aspect ratio -->
+        <div id="resultCard" class="bg-white rounded-2xl shadow-md p-5 sm:p-7 border border-slate-200/70 card-hover hidden fade-in">
+            <div class="flex items-center gap-2 text-slate-700 font-semibold text-sm sm:text-base mb-3">
+                <span>✅</span> Hasil Akhir
+                <span class="badge bg-emerald-50 text-emerald-700">Selesai</span>
+            </div>
+            <div class="result-image-container" id="resultContainer">
+                <div class="aspect-wrapper" id="resultAspectWrapper">
+                    <img id="resultImage" src="" alt="Hasil" />
+                </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Ukuran Hasil</span>
+                    <p class="text-sm font-medium text-slate-800" id="resultSize">-</p>
+                </div>
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Dimensi</span>
+                    <p class="text-sm font-medium text-slate-800" id="resultDimensions">-</p>
+                </div>
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Format</span>
+                    <p class="text-sm font-medium text-slate-800" id="resultFormat">-</p>
+                </div>
+                <div>
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Pengurangan</span>
+                    <p class="text-sm font-medium" id="resultReduction">-</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-3 mt-4">
+                <button id="downloadBtn" class="btn-success px-6 py-2.5 rounded-xl font-semibold transition flex-1 min-w-[140px] text-center text-sm sm:text-base flex items-center justify-center gap-2">
+                    ⬇️ Download
+                </button>
+                <button id="newImageBtn" class="btn-outline px-6 py-2.5 rounded-xl font-semibold transition flex-1 min-w-[100px] text-sm sm:text-base">
+                    📤 Gambar Lain
+                </button>
+            </div>
+        </div>
+
+        <footer class="text-center text-slate-400 text-xs py-6">
+            Dibuat dengan ❤️ · Semua proses di sisi klien · Gambar tidak dikirim ke server
+        </footer>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="toast"></div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ---- DOM refs ----
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+
+            let previewImage = document.getElementById('previewImage');
+            let cropCanvas = document.getElementById('cropCanvas');
+            let ctx = cropCanvas.getContext('2d');
+            const previewContainer = document.getElementById('previewContainer');
+            const previewPlaceholder = document.getElementById('previewPlaceholder');
+
+            const detailsCard = document.getElementById('detailsCard');
+            const editorCard = document.getElementById('editorCard');
+            const resultCard = document.getElementById('resultCard');
+            const resultImage = document.getElementById('resultImage');
+            const resultContainer = document.getElementById('resultContainer');
+            const resultAspectWrapper = document.getElementById('resultAspectWrapper');
+
+            const fileName = document.getElementById('fileName');
+            const fileSize = document.getElementById('fileSize');
+            const fileDimensions = document.getElementById('fileDimensions');
+            const fileType = document.getElementById('fileType');
+
+            const aspectRatioSelect = document.getElementById('aspectRatio');
+            const outputFormatSelect = document.getElementById('outputFormat');
+            const qualityRange = document.getElementById('qualityRange');
+            const qualityDisplay = document.getElementById('qualityDisplay');
+            const processBtn = document.getElementById('processBtn');
+            const resetCropBtn = document.getElementById('resetCropBtn');
+            const resetAllBtn = document.getElementById('resetAllBtn');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const newImageBtn = document.getElementById('newImageBtn');
+
+            const progressWrapper = document.getElementById('progressWrapper');
+            const progressFill = document.getElementById('progressFill');
+            const statusText = document.getElementById('statusText');
+            const percentText = document.getElementById('percentText');
+
+            const cropCoord = document.getElementById('cropCoord');
+            const cropSize = document.getElementById('cropSize');
+
+            const resultSize = document.getElementById('resultSize');
+            const resultDimensions = document.getElementById('resultDimensions');
+            const resultFormat = document.getElementById('resultFormat');
+            const resultReduction = document.getElementById('resultReduction');
+
+            const toast = document.getElementById('toast');
+
+            // ---- State ----
+            let originalImage = null;
+            let originalFile = null;
+            let imageData = null;
+
+            let crop = { x: 0, y: 0, w: 0, h: 0 };
+            let hasCrop = false;
+
+            let displayScale = 1;
+            let displayOffsetX = 0;
+            let displayOffsetY = 0;
+            let displayWidth = 0;
+            let displayHeight = 0;
+
+            let isDragging = false;
+            let dragType = null;
+            let dragStartMouse = null;
+            let dragStartCrop = null;
+            let dragHandle = null;
+
+            let toastTimer = null;
+            let isProcessing = false;
+            let currentResultUrl = null;
+            let currentResultBlob = null;
+            let currentResultMime = null;
+
+            // ---- Helpers ----
+            function formatSize(bytes) {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+                return (bytes / 1048576).toFixed(2) + ' MB';
+            }
+
+            function parseAspectRatio(val) {
+                if (val === 'free' || val === 'original') return null;
+                const parts = val.split(':');
+                if (parts.length === 2) {
+                    const a = parseFloat(parts[0]);
+                    const b = parseFloat(parts[1]);
+                    if (a > 0 && b > 0) return a / b;
+                }
+                return null;
+            }
+
+            function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+            function showToast(msg, type = 'info') {
+                if (toastTimer) { clearTimeout(toastTimer);
+                    toastTimer = null; }
+                toast.textContent = msg;
+                toast.className = 'toast ' + type;
+                void toast.offsetWidth;
+                toast.classList.add('show');
+                toastTimer = setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 4000);
+            }
+
+            function getTimestamp() {
+                const now = new Date();
+                const pad = (n, len = 2) => String(n).padStart(len, '0');
+                return now.getFullYear() +
+                    pad(now.getMonth() + 1) +
+                    pad(now.getDate()) + '_' +
+                    pad(now.getHours()) +
+                    pad(now.getMinutes()) +
+                    pad(now.getSeconds()) +
+                    pad(now.getMilliseconds(), 3);
+            }
+
+            function getFileExtension(mimeType) {
+                const map = {
+                    'image/jpeg': 'jpg',
+                    'image/png': 'png',
+                    'image/webp': 'webp',
+                    'image/gif': 'gif',
+                    'image/svg+xml': 'svg'
+                };
+                return map[mimeType] || 'jpg';
+            }
+
+            // ---- Load image ----
+            function loadImageFile(file) {
+                if (!file || !file.type.startsWith('image/')) {
+                    showToast('Mohon pilih file gambar yang valid', 'error');
+                    return;
+                }
+                if (file.size > 50 * 1024 * 1024) {
+                    showToast('Ukuran file terlalu besar (maks 50MB)', 'error');
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        originalImage = img;
+                        originalFile = file;
+                        imageData = {
+                            width: img.naturalWidth || img.width,
+                            height: img.naturalHeight || img.height,
+                            name: file.name,
+                            size: file.size,
+                            type: file.type || 'unknown'
+                        };
+                        showDetails();
+                        setupEditor();
+                        showToast('✅ Gambar berhasil dimuat!', 'success');
+                    };
+                    img.onerror = () => showToast('Gagal memuat gambar. Coba file lain.', 'error');
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => showToast('Gagal membaca file.', 'error');
+                reader.readAsDataURL(file);
+            }
+
+            function showDetails() {
+                detailsCard.classList.remove('hidden');
+                fileName.textContent = imageData.name;
+                fileSize.textContent = formatSize(imageData.size);
+                fileDimensions.textContent = imageData.width + ' × ' + imageData.height + ' px';
+                fileType.textContent = imageData.type || 'Unknown';
+            }
+
+            // ---- Setup editor ----
+            function setupEditor() {
+                editorCard.classList.remove('hidden');
+                previewPlaceholder.style.display = 'none';
+                previewImage.style.display = 'block';
+                previewImage.src = originalImage.src;
+
+                if (previewImage.complete && previewImage.naturalWidth > 0) {
+                    computeDisplayTransform();
+                    resizeCanvasToContainer();
+                    resetCrop();
+                    updateCropInfo();
+                    drawCropOverlay();
+                    bindCanvasEvents();
+                } else {
+                    previewImage.onload = function() {
+                        computeDisplayTransform();
+                        resizeCanvasToContainer();
+                        resetCrop();
+                        updateCropInfo();
+                        drawCropOverlay();
+                        bindCanvasEvents();
+                        previewImage.onload = null;
+                    };
+                }
+
+                resultCard.style.display = 'none';
+                resultCard.classList.remove('active');
+                progressWrapper.classList.add('hidden');
+                processBtn.disabled = false;
+                isProcessing = false;
+                currentResultUrl = null;
+                currentResultBlob = null;
+                downloadBtn.disabled = false;
+                downloadBtn.textContent = '⬇️ Download';
+            }
+
+            function computeDisplayTransform() {
+                const container = previewContainer;
+                const img = previewImage;
+
+                if (!img.complete || img.naturalWidth === 0) return;
+
+                const containerRect = container.getBoundingClientRect();
+                const imgRect = img.getBoundingClientRect();
+
+                displayOffsetX = imgRect.left - containerRect.left;
+                displayOffsetY = imgRect.top - containerRect.top;
+                displayWidth = imgRect.width;
+                displayHeight = imgRect.height;
+
+                const scaleX = displayWidth / img.naturalWidth;
+                const scaleY = displayHeight / img.naturalHeight;
+                displayScale = (scaleX + scaleY) / 2;
+            }
+
+            function resizeCanvasToContainer() {
+                const container = previewContainer;
+                const rect = container.getBoundingClientRect();
+                const w = rect.width;
+                const h = rect.height;
+                cropCanvas.width = w;
+                cropCanvas.height = h;
+                cropCanvas.style.width = w + 'px';
+                cropCanvas.style.height = h + 'px';
+                cropCanvas.style.position = 'absolute';
+                cropCanvas.style.top = '0';
+                cropCanvas.style.left = '0';
+                cropCanvas.style.pointerEvents = 'auto';
+            }
+
+            // ---- Crop logic ----
+            function resetCrop() {
+                if (!imageData) return;
+                const w = imageData.width,
+                    h = imageData.height;
+                const margin = Math.min(w, h) * 0.05;
+                crop = {
+                    x: Math.round(margin),
+                    y: Math.round(margin),
+                    w: Math.round(w - margin * 2),
+                    h: Math.round(h - margin * 2)
+                };
+                hasCrop = true;
+                applyAspectRatio();
+                constrainCrop();
+                drawCropOverlay();
+                updateCropInfo();
+            }
+
+            function applyAspectRatio() {
+                const ratio = parseAspectRatio(aspectRatioSelect.value);
+                if (ratio === null) return;
+                const cx = crop.x + crop.w / 2;
+                const cy = crop.y + crop.h / 2;
+                let newW = crop.w,
+                    newH = crop.h;
+                if (newW / newH > ratio) {
+                    newW = newH * ratio;
+                } else {
+                    newH = newW / ratio;
+                }
+                newW = clamp(newW, 5, imageData.width);
+                newH = clamp(newH, 5, imageData.height);
+                let newX = cx - newW / 2;
+                let newY = cy - newH / 2;
+                newX = clamp(newX, 0, imageData.width - newW);
+                newY = clamp(newY, 0, imageData.height - newH);
+                crop.x = Math.round(newX);
+                crop.y = Math.round(newY);
+                crop.w = Math.round(newW);
+                crop.h = Math.round(newH);
+            }
+
+            function constrainCrop() {
+                crop.x = clamp(crop.x, 0, imageData.width - 1);
+                crop.y = clamp(crop.y, 0, imageData.height - 1);
+                crop.w = clamp(crop.w, 5, imageData.width - crop.x);
+                crop.h = clamp(crop.h, 5, imageData.height - crop.y);
+                if (crop.w < 5) crop.w = 5;
+                if (crop.h < 5) crop.h = 5;
+                if (crop.x + crop.w > imageData.width) crop.w = imageData.width - crop.x;
+                if (crop.y + crop.h > imageData.height) crop.h = imageData.height - crop.y;
+                crop.x = Math.round(crop.x);
+                crop.y = Math.round(crop.y);
+                crop.w = Math.round(crop.w);
+                crop.h = Math.round(crop.h);
+            }
+
+            function updateCropInfo() {
+                if (!hasCrop || !imageData) {
+                    cropCoord.textContent = 'Belum dipilih';
+                    cropSize.textContent = '-';
+                    return;
+                }
+                const x = Math.round(crop.x),
+                    y = Math.round(crop.y);
+                const w = Math.round(crop.w),
+                    h = Math.round(crop.h);
+                cropCoord.textContent = `${x}, ${y} → ${x+w}, ${y+h}`;
+                cropSize.textContent = `${w} × ${h} px`;
+            }
+
+            // ---- Draw overlay ----
+            function drawCropOverlay() {
+                const W = cropCanvas.width,
+                    H = cropCanvas.height;
+                ctx.clearRect(0, 0, W, H);
+
+                if (!hasCrop || !imageData || !originalImage) {
+                    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                    ctx.fillRect(0, 0, W, H);
+                    ctx.fillStyle = 'white';
+                    ctx.font = '16px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Tidak ada crop area', W / 2, H / 2);
+                    return;
+                }
+
+                const scale = displayScale;
+                const ox = displayOffsetX;
+                const oy = displayOffsetY;
+                const dx = crop.x * scale + ox;
+                const dy = crop.y * scale + oy;
+                const dw = crop.w * scale;
+                const dh = crop.h * scale;
+
+                ctx.fillStyle = 'rgba(0,0,0,0.55)';
+                ctx.fillRect(0, 0, W, H);
+                ctx.clearRect(dx, dy, dw, dh);
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([6, 6]);
+                ctx.strokeRect(dx, dy, dw, dh);
+                ctx.setLineDash([]);
+
+                const hs = 14;
+                const corners = [
+                    [dx, dy],
+                    [dx + dw, dy],
+                    [dx, dy + dh],
+                    [dx + dw, dy + dh]
+                ];
+                ctx.fillStyle = 'rgba(255,255,255,0.92)';
+                ctx.strokeStyle = '#4f46e5';
+                ctx.lineWidth = 2.5;
+                for (const [cx, cy] of corners) {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, hs / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 6]);
+                for (let i = 1; i < 3; i++) {
+                    const gx = dx + (dw / 3) * i;
+                    const gy = dy + (dh / 3) * i;
+                    ctx.beginPath();
+                    ctx.moveTo(gx, dy);
+                    ctx.lineTo(gx, dy + dh);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(dx, gy);
+                    ctx.lineTo(dx + dw, gy);
+                    ctx.stroke();
+                }
+                ctx.setLineDash([]);
+
+                const label = `${Math.round(crop.w)}×${Math.round(crop.h)}`;
+                ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                ctx.font = '13px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                const tw = ctx.measureText(label).width;
+                const pad = 10;
+                const lx = dx + dw / 2 - tw / 2 - pad;
+                const ly = dy - 6;
+                ctx.fillRect(lx, ly - 22, tw + pad * 2, 24);
+                ctx.fillStyle = 'white';
+                ctx.font = '13px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(label, dx + dw / 2, dy - 2);
+                ctx.textBaseline = 'alphabetic';
+            }
+
+            // ---- Canvas events ----
+            function getCanvasCoords(e) {
+                const rect = cropCanvas.getBoundingClientRect();
+                return {
+                    x: (e.clientX - rect.left),
+                    y: (e.clientY - rect.top)
+                };
+            }
+
+            function displayToImage(dx, dy) {
+                return {
+                    x: (dx - displayOffsetX) / displayScale,
+                    y: (dy - displayOffsetY) / displayScale
+                };
+            }
+
+            function isInsideCropDisplay(cx, cy) {
+                const scale = displayScale;
+                const ox = displayOffsetX;
+                const oy = displayOffsetY;
+                const dx = crop.x * scale + ox;
+                const dy = crop.y * scale + oy;
+                const dw = crop.w * scale;
+                const dh = crop.h * scale;
+                return cx >= dx && cx <= dx + dw && cy >= dy && cy <= dy + dh;
+            }
+
+            function getHandleDisplay(cx, cy) {
+                const scale = displayScale;
+                const ox = displayOffsetX;
+                const oy = displayOffsetY;
+                const dx = crop.x * scale + ox;
+                const dy = crop.y * scale + oy;
+                const dw = crop.w * scale;
+                const dh = crop.h * scale;
+                const hs = 18;
+                const corners = [
+                    { x: dx, y: dy },
+                    { x: dx + dw, y: dy },
+                    { x: dx, y: dy + dh },
+                    { x: dx + dw, y: dy + dh }
+                ];
+                for (const c of corners) {
+                    if (Math.hypot(cx - c.x, cy - c.y) < hs) return c;
+                }
+                return null;
+            }
+
+            function onMouseDown(e) {
+                e.preventDefault();
+                if (!hasCrop || !imageData || isProcessing) return;
+
+                const pos = getCanvasCoords(e);
+                const handle = getHandleDisplay(pos.x, pos.y);
+
+                if (handle) {
+                    dragType = 'resize';
+                    dragHandle = handle;
+                    dragStartCrop = { ...crop };
+                    dragStartMouse = pos;
+                    isDragging = true;
+                    cropCanvas.style.cursor = 'nwse-resize';
+                    return;
+                }
+
+                if (isInsideCropDisplay(pos.x, pos.y)) {
+                    dragType = 'move';
+                    dragStartCrop = { ...crop };
+                    dragStartMouse = pos;
+                    isDragging = true;
+                    cropCanvas.style.cursor = 'grab';
+                    return;
+                }
+
+                const imgPos = displayToImage(pos.x, pos.y);
+                const ratio = parseAspectRatio(aspectRatioSelect.value);
+                let size = Math.min(imageData.width, imageData.height) * 0.3;
+                let w = size,
+                    h = size;
+                if (ratio !== null) {
+                    if (ratio >= 1) { w = size;
+                        h = w / ratio; } else { h = size;
+                        w = h * ratio; }
+                }
+                w = clamp(w, 5, imageData.width);
+                h = clamp(h, 5, imageData.height);
+                let x = clamp(imgPos.x - w / 2, 0, imageData.width - w);
+                let y = clamp(imgPos.y - h / 2, 0, imageData.height - h);
+                crop = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+                hasCrop = true;
+                constrainCrop();
+                drawCropOverlay();
+                updateCropInfo();
+                dragType = 'new';
+                dragStartMouse = pos;
+                dragStartCrop = { ...crop };
+                isDragging = true;
+                cropCanvas.style.cursor = 'crosshair';
+            }
+
+            function onMouseMove(e) {
+                e.preventDefault();
+
+                if (!isDragging) {
+                    if (hasCrop && imageData && !isProcessing) {
+                        const pos = getCanvasCoords(e);
+                        const handle = getHandleDisplay(pos.x, pos.y);
+                        if (handle) cropCanvas.style.cursor = 'nwse-resize';
+                        else if (isInsideCropDisplay(pos.x, pos.y)) cropCanvas.style.cursor = 'grab';
+                        else cropCanvas.style.cursor = 'crosshair';
+                    }
+                    return;
+                }
+
+                const pos = getCanvasCoords(e);
+                const dx = pos.x - dragStartMouse.x;
+                const dy = pos.y - dragStartMouse.y;
+
+                const ddx = dx / displayScale;
+                const ddy = dy / displayScale;
+
+                if (dragType === 'move') {
+                    let nx = dragStartCrop.x + ddx;
+                    let ny = dragStartCrop.y + ddy;
+                    nx = clamp(nx, 0, imageData.width - crop.w);
+                    ny = clamp(ny, 0, imageData.height - crop.h);
+                    crop.x = Math.round(nx);
+                    crop.y = Math.round(ny);
+                    drawCropOverlay();
+                    updateCropInfo();
+                    return;
+                }
+
+                if (dragType === 'resize') {
+                    const start = dragStartCrop;
+                    let nx = start.x,
+                        ny = start.y,
+                        nw = start.w,
+                        nh = start.h;
+                    const ratio = parseAspectRatio(aspectRatioSelect.value);
+
+                    const handlePos = dragHandle;
+                    const handleImg = displayToImage(handlePos.x, handlePos.y);
+
+                    if (Math.abs(handleImg.x - start.x) < 1 && Math.abs(handleImg.y - start.y) < 1) {
+                        nw = start.w - ddx;
+                        nh = start.h - ddy;
+                        if (ratio !== null) { if (nw / nh > ratio) nw = nh * ratio;
+                            else nh = nw / ratio; }
+                        nw = clamp(nw, 5, start.x + start.w);
+                        nh = clamp(nh, 5, start.y + start.h);
+                        if (ratio !== null) { if (nw / nh > ratio) nw = nh * ratio;
+                            else nh = nw / ratio; }
+                        nx = start.x + start.w - nw;
+                        ny = start.y + start.h - nh;
+                    } else if (Math.abs(handleImg.x - (start.x + start.w)) < 1 && Math.abs(handleImg.y - start.y) < 1) {
+                        nw = start.w + ddx;
+                        nh = start.h - ddy;
+                        if (ratio !== null) { if (nw / nh > ratio) nw = nh * ratio;
+                            else nh = nw / ratio; }
+                        nw = clamp(nw, 5, imageData.width - start.x);
+                        nh = clamp(nh, 5, start.y + start.h);
+                        if (ratio !== null) { if (nw / nh > ratio) nw = nh * ratio;
+                            else nh = nw / ratio; }
+                        ny = start.y + start.h - nh;
+                    } else if (Math.abs(handleImg.x - start.x) < 1 && Math.abs(handleImg.y - (start.y + start.h)) < 1) {
+                        nw = start.w - ddx;
+                        nh = start.h + ddy;
+                        if (ratio !== null) { if (nw / nh > ratio) nw = nh * ratio;
+                            else nh = nw / ratio; }
+                        nw = clamp(nw, 5, start.x + start.w);
+                        nh = clamp(nh, 5, imageData.height - start.y);
+                        if (ratio !== null) { if (nw / nh > ratio) nw = nh * ratio;
+                            else nh = nw / ratio; }
+                        nx = start.x + start.w - nw;
+                    } else {
+                        nw = start.w + ddx;
+                        nh = start.h + ddy;
+                        if (ratio !== null) { if (nw / nh > ratio) nw = nh * ratio;
+                            else nh = nw / ratio; }
+                        nw = clamp(nw, 5, imageData.width - start.x);
+                        nh = clamp(nh, 5, imageData.height - start.y);
+                        if (ratio !== null) { if (nw / nh > ratio) nw = nh * ratio;
+                            else nh = nw / ratio; }
+                    }
+
+                    nx = clamp(nx, 0, imageData.width - nw);
+                    ny = clamp(ny, 0, imageData.height - nh);
+                    crop = { x: Math.round(nx), y: Math.round(ny), w: Math.round(nw), h: Math.round(nh) };
+                    constrainCrop();
+                    drawCropOverlay();
+                    updateCropInfo();
+                    return;
+                }
+
+                if (dragType === 'new') {
+                    const startImg = displayToImage(dragStartMouse.x, dragStartMouse.y);
+                    const currImg = displayToImage(pos.x, pos.y);
+                    let nx = Math.min(startImg.x, currImg.x);
+                    let ny = Math.min(startImg.y, currImg.y);
+                    let nw = Math.abs(currImg.x - startImg.x);
+                    let nh = Math.abs(currImg.y - startImg.y);
+
+                    const ratio = parseAspectRatio(aspectRatioSelect.value);
+                    if (ratio !== null) { if (nw / nh > ratio) nw = nh * ratio;
+                        else nh = nw / ratio; }
+                    nw = clamp(nw, 5, imageData.width);
+                    nh = clamp(nh, 5, imageData.height);
+                    if (ratio !== null) { if (nw / nh > ratio) nw = nh * ratio;
+                        else nh = nw / ratio; }
+                    nx = clamp(nx, 0, imageData.width - nw);
+                    ny = clamp(ny, 0, imageData.height - nh);
+                    crop = { x: Math.round(nx), y: Math.round(ny), w: Math.round(nw), h: Math.round(nh) };
+                    hasCrop = true;
+                    constrainCrop();
+                    drawCropOverlay();
+                    updateCropInfo();
+                }
+            }
+
+            function onMouseUp(e) {
+                if (isDragging) {
+                    isDragging = false;
+                    cropCanvas.style.cursor = 'default';
+                    dragType = null;
+                    dragHandle = null;
+                    dragStartCrop = null;
+                    dragStartMouse = null;
+                    constrainCrop();
+                    drawCropOverlay();
+                    updateCropInfo();
+                }
+            }
+
+            function bindCanvasEvents() {
+                const newCanvas = cropCanvas.cloneNode(true);
+                cropCanvas.parentNode.replaceChild(newCanvas, cropCanvas);
+                cropCanvas = newCanvas;
+                ctx = cropCanvas.getContext('2d');
+
+                resizeCanvasToContainer();
+
+                cropCanvas.addEventListener('mousedown', onMouseDown);
+                cropCanvas.addEventListener('mousemove', onMouseMove);
+                cropCanvas.addEventListener('mouseup', onMouseUp);
+                cropCanvas.addEventListener('mouseleave', onMouseUp);
+
+                cropCanvas.addEventListener('touchstart', function(e) {
+                    e.preventDefault();
+                    const t = e.touches[0];
+                    if (!t) return;
+                    const me = new MouseEvent('mousedown', { clientX: t.clientX, clientY: t.clientY });
+                    onMouseDown(me);
+                }, { passive: false });
+
+                cropCanvas.addEventListener('touchmove', function(e) {
+                    e.preventDefault();
+                    const t = e.touches[0];
+                    if (!t) return;
+                    const me = new MouseEvent('mousemove', { clientX: t.clientX, clientY: t.clientY });
+                    onMouseMove(me);
+                }, { passive: false });
+
+                cropCanvas.addEventListener('touchend', function(e) {
+                    e.preventDefault();
+                    onMouseUp(e);
+                }, { passive: false });
+
+                drawCropOverlay();
+            }
+
+            // ---- Process image ----
+            async function processImage() {
+                if (isProcessing) return;
+                if (!originalImage || !hasCrop || !imageData) {
+                    showToast('Tidak ada gambar atau crop area', 'error');
+                    return;
+                }
+                if (crop.w < 5 || crop.h < 5) {
+                    showToast('Area crop terlalu kecil!', 'error');
+                    return;
+                }
+
+                isProcessing = true;
+                processBtn.disabled = true;
+                progressWrapper.classList.remove('hidden');
+                resultCard.style.display = 'none';
+                resultCard.classList.remove('active');
+
+                const steps = [
+                    { p: 5, msg: 'Mempersiapkan...' },
+                    { p: 20, msg: 'Memotong area...' },
+                    { p: 40, msg: 'Membuat gambar sementara...' },
+                    { p: 60, msg: 'Mengompresi...' },
+                    { p: 80, msg: 'Menyiapkan output...' },
+                    { p: 95, msg: 'Hampir selesai...' },
+                ];
+                let stepIdx = 0;
+                const progressInterval = setInterval(() => {
+                    if (stepIdx < steps.length) {
+                        const s = steps[stepIdx];
+                        progressFill.style.width = s.p + '%';
+                        percentText.textContent = s.p + '%';
+                        statusText.textContent = s.msg;
+                        stepIdx++;
+                    }
+                }, 200);
+
+                try {
+                    const cropX = Math.round(crop.x);
+                    const cropY = Math.round(crop.y);
+                    const cropW = Math.round(crop.w);
+                    const cropH = Math.round(crop.h);
+
+                    // Create temporary canvas with cropped image
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = cropW;
+                    tempCanvas.height = cropH;
+                    const tCtx = tempCanvas.getContext('2d');
+                    tCtx.imageSmoothingEnabled = true;
+                    tCtx.imageSmoothingQuality = 'high';
+                    tCtx.drawImage(originalImage, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+                    const formatMime = outputFormatSelect.value;
+                    const quality = parseInt(qualityRange.value) / 100;
+                    let finalBlob;
+                    let formatLabel = formatMime.replace('image/', '').toUpperCase();
+
+                    // ---- SVG handling ----
+                    if (formatMime === 'image/svg+xml') {
+                        const pngDataUrl = tempCanvas.toDataURL('image/png');
+                        const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW}" height="${cropH}" viewBox="0 0 ${cropW} ${cropH}">
+                            <image href="${pngDataUrl}" width="${cropW}" height="${cropH}" />
+                        </svg>`;
+                        finalBlob = new Blob([svgStr], { type: 'image/svg+xml' });
+                        formatLabel = 'SVG';
+                    } else {
+                        const tempBlob = await new Promise(resolve => tempCanvas.toBlob(resolve, 'image/png'));
+                        if (!tempBlob) throw new Error('Gagal membuat blob sementara');
+
+                        if (formatMime === 'image/gif') {
+                            finalBlob = await new Promise(resolve => tempCanvas.toBlob(resolve, 'image/gif'));
+                            if (!finalBlob) throw new Error('Gagal membuat GIF');
+                        } else {
+                            const tempFile = new File([tempBlob], 'cropped.png', { type: 'image/png' });
+                            const options = {
+                                maxSizeMB: 10,
+                                quality: quality,
+                                fileType: formatMime,
+                                useWebWorker: true,
+                            };
+                            finalBlob = await imageCompression(tempFile, options);
+                        }
+                    }
+
+                    // ---- Display result with dynamic aspect ratio ----
+                    // Revoke old URL if exists
+                    if (currentResultUrl) {
+                        URL.revokeObjectURL(currentResultUrl);
+                        currentResultUrl = null;
+                    }
+
+                    currentResultBlob = finalBlob;
+                    currentResultMime = formatMime;
+
+                    const url = URL.createObjectURL(finalBlob);
+                    currentResultUrl = url;
+
+                    // Set dynamic aspect ratio based on crop dimensions
+                    const aspectRatio = cropW / cropH;
+                    resultAspectWrapper.style.paddingBottom = (1 / aspectRatio * 100) + '%';
+                    resultAspectWrapper.style.position = 'relative';
+                    resultAspectWrapper.style.width = '100%';
+                    resultAspectWrapper.style.height = '0';
+
+                    // Ensure image is positioned absolutely inside wrapper
+                    resultImage.style.position = 'absolute';
+                    resultImage.style.top = '0';
+                    resultImage.style.left = '0';
+                    resultImage.style.width = '100%';
+                    resultImage.style.height = '100%';
+                    resultImage.style.objectFit = 'contain';
+
+                    resultImage.src = url;
+                    resultImage.onload = () => {
+                        // Keep URL alive
+                    };
+
+                    const origSize = imageData.size;
+                    const newSize = finalBlob.size;
+                    const reduction = origSize > 0 ? ((1 - newSize / origSize) * 100) : 0;
+
+                    resultSize.textContent = formatSize(newSize);
+                    resultDimensions.textContent = `${cropW} × ${cropH} px`;
+                    resultFormat.textContent = formatLabel;
+                    resultReduction.textContent = reduction > 0 ?
+                        `${reduction.toFixed(1)}% lebih kecil` :
+                        `${Math.abs(reduction).toFixed(1)}% lebih besar`;
+                    resultReduction.className = 'text-sm font-medium ' + (reduction > 0 ? 'text-emerald-600' :
+                        'text-red-500');
+
+                    // ---- Setup download button ----
+                    const ext = getFileExtension(formatMime);
+                    const ts = getTimestamp();
+                    const fileName = `compressed_${ts}.${ext}`;
+
+                    // Store data for download handler
+                    downloadBtn.dataset.url = url;
+                    downloadBtn.dataset.filename = fileName;
+                    downloadBtn.dataset.mime = formatMime;
+                    downloadBtn.textContent = '⬇️ Download';
+                    downloadBtn.disabled = false;
+
+                    resultCard.style.display = 'block';
+                    setTimeout(() => resultCard.classList.add('active'), 50);
+
+                    clearInterval(progressInterval);
+                    progressFill.style.width = '100%';
+                    percentText.textContent = '100%';
+                    statusText.textContent = '✅ Selesai!';
+
+                    showToast('✅ Crop & kompres berhasil!', 'success');
+
+                } catch (err) {
+                    clearInterval(progressInterval);
+                    showToast('❌ Error: ' + err.message, 'error');
+                    progressWrapper.classList.add('hidden');
+                } finally {
+                    isProcessing = false;
+                    processBtn.disabled = false;
+                }
+            }
+
+            // ---- Download handler ----
+            function handleDownload() {
+                if (!currentResultUrl || !currentResultBlob) {
+                    showToast('Tidak ada gambar untuk di-download', 'error');
+                    return;
+                }
+
+                const filename = downloadBtn.dataset.filename || 'compressed_image';
+                const mime = downloadBtn.dataset.mime || 'image/png';
+
+                // Open image in new tab first (preview)
+                const previewWindow = window.open(currentResultUrl, '_blank');
+
+                if (previewWindow) {
+                    showToast('📸 Gambar dibuka di tab baru', 'info');
+
+                    // Also trigger download after a short delay
+                    setTimeout(() => {
+                        // Create download link
+                        const link = document.createElement('a');
+                        link.href = currentResultUrl;
+                        link.download = filename;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+
+                        showToast('✅ Download dimulai!', 'success');
+                    }, 1000);
+                } else {
+                    // If popup blocked, fallback to direct download
+                    showToast('⚠️ Tab baru diblokir, langsung download', 'info');
+
+                    const link = document.createElement('a');
+                    link.href = currentResultUrl;
+                    link.download = filename;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                }
+            }
+
+            // ---- Reset ----
+            function resetAll() {
+                if (currentResultUrl) {
+                    URL.revokeObjectURL(currentResultUrl);
+                    currentResultUrl = null;
+                }
+                currentResultBlob = null;
+                originalImage = null;
+                originalFile = null;
+                imageData = null;
+                hasCrop = false;
+                crop = { x: 0, y: 0, w: 0, h: 0 };
+                previewImage.src = '';
+                previewImage.style.display = 'none';
+                previewPlaceholder.style.display = 'flex';
+                resultImage.src = '';
+                resultCard.style.display = 'none';
+                resultCard.classList.remove('active');
+                progressWrapper.classList.add('hidden');
+                detailsCard.classList.add('hidden');
+                editorCard.classList.add('hidden');
+                cropCanvas.width = 0;
+                cropCanvas.height = 0;
+                fileInput.value = '';
+                isProcessing = false;
+                processBtn.disabled = false;
+                downloadBtn.disabled = false;
+                downloadBtn.textContent = '⬇️ Download';
+                downloadBtn.dataset.url = '';
+                downloadBtn.dataset.filename = '';
+                showToast('🔄 Semua direset', 'info');
+            }
+
+            function resetCropOnly() {
+                if (imageData) {
+                    resetCrop();
+                    drawCropOverlay();
+                    updateCropInfo();
+                    showToast('↺ Crop direset', 'info');
+                }
+            }
+
+            // ---- Event bindings ----
+            uploadArea.addEventListener('click', () => fileInput.click());
+            uploadArea.addEventListener('dragover', e => { e.preventDefault();
+                uploadArea.classList.add('dragover'); });
+            uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+            uploadArea.addEventListener('drop', e => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                if (e.dataTransfer.files.length) loadImageFile(e.dataTransfer.files[0]);
+            });
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files.length) loadImageFile(fileInput.files[0]);
+            });
+
+            qualityRange.addEventListener('input', () => {
+                qualityDisplay.textContent = qualityRange.value + '%';
+            });
+
+            aspectRatioSelect.addEventListener('change', () => {
+                if (imageData && hasCrop && !isDragging) {
+                    applyAspectRatio();
+                    constrainCrop();
+                    drawCropOverlay();
+                    updateCropInfo();
+                }
+            });
+
+            processBtn.addEventListener('click', processImage);
+            resetCropBtn.addEventListener('click', resetCropOnly);
+            resetAllBtn.addEventListener('click', resetAll);
+            newImageBtn.addEventListener('click', () => { resetAll();
+                setTimeout(() => fileInput.click(), 300); });
+
+            downloadBtn.addEventListener('click', handleDownload);
+
+            let resizeTimer;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    if (originalImage) {
+                        computeDisplayTransform();
+                        resizeCanvasToContainer();
+                        drawCropOverlay();
+                        bindCanvasEvents();
+                    }
+                }, 300);
+            });
+
+            console.log('🖼️ Image Compressor & Cropper siap (format: JPG, PNG, WebP, GIF, SVG)');
+        })();
+    </script>
+
+</body>
+</html>
