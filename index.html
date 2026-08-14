@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Image Tools - Compress, Convert &amp; Crop</title>
+
+    <!-- Cropper.js CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+
+    <!-- jsPDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js">
+    </script>
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+    <style>
+        /* ===== S T Y L E  (sama seperti sebelumnya, hanya warna terang) ===== */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f4f8;
+            color: #1a2634;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        .app-wrapper {
+            max-width: 1440px;
+            margin: 0 auto;
+            width: 100%;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 12px;
+            border: 1px solid #e2e8f0;
+        }
+        .app-header .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .app-header .logo i {
+            font-size: 28px;
+            background: linear-gradient(135deg, #2ecc71, #3498db, #e74c3c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .app-header .logo h1 {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            color: #1a2634;
+        }
+        .app-header .logo h1 span {
+            font-weight: 400;
+            color: #64748b;
+            font-size: 15px;
+        }
+        .header-actions .badge {
+            background: #e2e8f0;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #475569;
+        }
+        .header-actions .badge i {
+            color: #2ecc71;
+            margin-right: 4px;
+        }
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: 24px;
+            flex: 1;
+        }
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .panel {
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #e2e8f0;
+        }
+        .panel-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #475569;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .panel-title i {
+            color: #3498db;
+        }
+        .upload-zone {
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            padding: 30px 20px;
+            text-align: center;
+            background: #f8fafc;
+            position: relative;
+            transition: all 0.25s ease;
+        }
+        .upload-zone:hover {
+            border-color: #3498db;
+            background: #f1f5f9;
+        }
+        .upload-zone.dragover {
+            border-color: #2ecc71;
+            background: #ecfdf5;
+            box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.15);
+        }
+        .upload-zone .upload-icons {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 12px;
+        }
+        .upload-zone .upload-icons .icon-btn {
+            background: none;
+            border: none;
+            color: #475569;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            padding: 8px 16px;
+            border-radius: 10px;
+            transition: 0.2s;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+        }
+        .upload-zone .upload-icons .icon-btn:hover {
+            background: #f1f5f9;
+            border-color: #3498db;
+            color: #1a2634;
+        }
+        .upload-zone .upload-icons .icon-btn i {
+            font-size: 28px;
+            color: #3498db;
+        }
+        .upload-zone .upload-icons .icon-btn:last-child i {
+            color: #2ecc71;
+        }
+        .upload-zone .file-types {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 6px;
+            display: block;
+        }
+        .upload-zone input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        /* input kamera native disembunyikan */
+        #cameraInput {
+            display: none;
+        }
+
+        .cropper-wrapper {
+            margin-top: 16px;
+            position: relative;
+            background: #f1f5f9;
+            border-radius: 12px;
+            overflow: hidden;
+            min-height: 320px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #e2e8f0;
+        }
+        .cropper-wrapper img {
+            max-width: 100%;
+            display: block;
+        }
+        .cropper-wrapper .empty-state {
+            color: #94a3b8;
+            font-size: 14px;
+            text-align: center;
+            padding: 40px;
+        }
+        .cropper-wrapper .empty-state i {
+            font-size: 40px;
+            display: block;
+            margin-bottom: 12px;
+            color: #cbd5e1;
+        }
+
+        .controls-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .controls-panel .panel {
+            padding: 18px 20px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .control-group label {
+            font-size: 13px;
+            font-weight: 500;
+            color: #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .control-group label .value {
+            color: #3498db;
+            font-weight: 600;
+            background: #eff6ff;
+            padding: 0 10px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 4px;
+            background: #e2e8f0;
+            outline: none;
+            transition: background 0.2s;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #3498db;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 0 2px #3498db;
+            transition: 0.15s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+            background: #2980b9;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #3498db;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 0 2px #3498db;
+        }
+        .control-select {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            color: #1a2634;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            width: 100%;
+            cursor: pointer;
+            outline: none;
+            transition: border 0.2s;
+        }
+        .control-select:focus {
+            border-color: #3498db;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+        }
+        .control-select option {
+            background: #ffffff;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+        .btn-primary {
+            background: #3498db;
+            color: #ffffff;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: #2980b9;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(52, 152, 219, 0.25);
+        }
+        .btn-success {
+            background: #2ecc71;
+            color: #ffffff;
+        }
+        .btn-success:hover:not(:disabled) {
+            background: #27ae60;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(46, 204, 113, 0.25);
+        }
+        .btn-danger {
+            background: #e74c3c;
+            color: #ffffff;
+        }
+        .btn-danger:hover:not(:disabled) {
+            background: #c0392b;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(231, 76, 60, 0.25);
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid #e2e8f0;
+            color: #475569;
+        }
+        .btn-outline:hover:not(:disabled) {
+            border-color: #94a3b8;
+            background: #f1f5f9;
+        }
+        .btn-danger-outline {
+            background: transparent;
+            border: 1px solid #fca5a5;
+            color: #e74c3c;
+        }
+        .btn-danger-outline:hover:not(:disabled) {
+            background: #fef2f2;
+            border-color: #e74c3c;
+        }
+        .btn-download {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            color: #ffffff;
+        }
+        .btn-download:hover:not(:disabled) {
+            background: linear-gradient(135deg, #3ddb84, #2ecc71);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(46, 204, 113, 0.3);
+        }
+        .btn-sm {
+            padding: 6px 14px;
+            font-size: 12px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .btn-group .btn {
+            flex: 1;
+            min-width: 80px;
+        }
+
+        .preview-container {
+            margin-top: 12px;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100px;
+            border: 1px solid #e2e8f0;
+            position: relative;
+        }
+        .preview-container img {
+            max-width: 100%;
+            max-height: 220px;
+            display: block;
+            object-fit: contain;
+        }
+        .preview-container .preview-placeholder {
+            color: #94a3b8;
+            font-size: 13px;
+            padding: 30px;
+            text-align: center;
+        }
+        .preview-container .preview-placeholder i {
+            font-size: 28px;
+            display: block;
+            margin-bottom: 8px;
+            color: #cbd5e1;
+        }
+        .preview-container .pdf-preview {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            color: #475569;
+            padding: 20px;
+        }
+        .preview-container .pdf-preview i {
+            font-size: 48px;
+            color: #e74c3c;
+        }
+        .preview-container .pdf-preview span {
+            font-size: 14px;
+        }
+        .preview-container .pdf-preview .pdf-dims {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+        .preview-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 6px;
+            padding: 0 4px;
+        }
+
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            background: #f8fafc;
+            border-radius: 10px;
+            margin-top: 8px;
+            font-size: 13px;
+            color: #334155;
+            flex-wrap: wrap;
+            border: 1px solid #e2e8f0;
+        }
+        .file-info i {
+            color: #3498db;
+        }
+        .file-info .file-name {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .file-info .file-size {
+            color: #94a3b8;
+            font-size: 12px;
+        }
+
+        .aspect-presets {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+        .aspect-presets .btn {
+            padding: 4px 12px;
+            font-size: 11px;
+            border-radius: 6px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #475569;
+            cursor: pointer;
+            transition: 0.15s;
+            flex: 0 0 auto;
+        }
+        .aspect-presets .btn:hover {
+            border-color: #3498db;
+            color: #1a2634;
+        }
+        .aspect-presets .btn.active {
+            border-color: #3498db;
+            background: #eff6ff;
+            color: #3498db;
+        }
+
+        .status-msg {
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-top: 8px;
+            display: none;
+        }
+        .status-msg.show {
+            display: block;
+        }
+        .status-msg.success {
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+        .status-msg.error {
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+        .status-msg.info {
+            background: #eff6ff;
+            color: #1e40af;
+            border: 1px solid #93c5fd;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 2px solid #e2e8f0;
+            border-top-color: #3498db;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .pdf-badge {
+            display: inline-block;
+            background: #fef2f2;
+            color: #e74c3c;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            border: 1px solid #fca5a5;
+            margin-left: 8px;
+        }
+        .crop-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .crop-actions .btn {
+            flex: 1;
+        }
+        .mt-8 {
+            margin-top: 8px;
+        }
+        .mt-12 {
+            margin-top: 12px;
+        }
+        .mt-16 {
+            margin-top: 16px;
+        }
+        .text-muted {
+            color: #94a3b8;
+            font-size: 13px;
+        }
+        footer {
+            margin-top: 24px;
+            text-align: center;
+            font-size: 12px;
+            color: #94a3b8;
+            padding: 12px 0;
+            border-top: 1px solid #e2e8f0;
+        }
+        footer a {
+            color: #3498db;
+            text-decoration: none;
+        }
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 12px;
+            }
+            .app-header {
+                padding: 12px 16px;
+            }
+            .app-header .logo h1 {
+                font-size: 17px;
+            }
+            .app-header .logo h1 span {
+                font-size: 13px;
+            }
+            .panel {
+                padding: 14px;
+            }
+            .upload-zone {
+                padding: 20px 12px;
+            }
+            .upload-zone .upload-icons .icon-btn {
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+            .controls-panel .panel {
+                padding: 14px;
+            }
+            .btn-group .btn {
+                min-width: 60px;
+                font-size: 12px;
+                padding: 8px 12px;
+            }
+        }
+        @media (max-width: 480px) {
+            .app-header .logo h1 span {
+                display: none;
+            }
+            .header-actions .badge {
+                display: none;
+            }
+            .cropper-wrapper {
+                min-height: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-wrapper">
+
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="logo">
+                <i class="fas fa-wand-magic-sparkles"></i>
+                <h1>ImageForge <span>— Compress · Convert · Crop</span></h1>
+            </div>
+            <div class="header-actions">
+                <span class="badge"><i class="fas fa-shield-alt"></i> 100% Privat</span>
+            </div>
+        </header>
+
+        <!-- MAIN GRID -->
+        <div class="main-grid">
+
+            <!-- LEFT: Upload + Cropper -->
+            <div class="panel">
+                <div class="panel-title">
+                    <i class="fas fa-crop-alt"></i> Crop Area
+                </div>
+
+                <!-- Upload Zone -->
+                <div class="upload-zone" id="uploadZone">
+                    <div class="upload-icons">
+                        <button class="icon-btn" id="uploadFileBtn" title="Unggah dari file">
+                            <i class="fas fa-folder-open"></i>
+                            <span>File</span>
+                        </button>
+                        <button class="icon-btn" id="cameraNativeBtn" title="Buka kamera perangkat">
+                            <i class="fas fa-camera"></i>
+                            <span>Kamera</span>
+                        </button>
+                    </div>
+                    <span class="file-types">JPG, PNG, WebP, BMP, GIF · atau ambil foto dengan kamera</span>
+                    <!-- Input untuk file biasa -->
+                    <input type="file" id="fileInput" accept="image/*" style="display:none;" />
+                </div>
+
+                <!-- Input tersembunyi untuk kamera native dengan capture -->
+                <input type="file" id="cameraInput" accept="image/*" capture="environment" />
+
+                <!-- File info -->
+                <div class="file-info" id="fileInfo" style="display:none;">
+                    <i class="fas fa-file-image"></i>
+                    <span class="file-name" id="fileName">image.jpg</span>
+                    <span class="file-size" id="fileSize">0 KB</span>
+                    <button class="btn btn-danger-outline btn-sm" id="removeFileBtn">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <!-- Cropper -->
+                <div class="cropper-wrapper" id="cropperWrapper">
+                    <div class="empty-state" id="emptyState">
+                        <i class="fas fa-image"></i>
+                        <p>Belum ada gambar</p>
+                        <span style="font-size:12px;color:#94a3b8;">Upload atau ambil dari kamera</span>
+                    </div>
+                    <img id="imageToCrop" src="" alt="Crop image" style="display:none;" />
+                </div>
+
+                <!-- Aspect Ratio Presets -->
+                <div class="aspect-presets" id="aspectPresets" style="display:none; margin-top:12px;">
+                    <button class="btn active" data-ratio="0">Bebas</button>
+                    <button class="btn" data-ratio="1">1:1</button>
+                    <button class="btn" data-ratio="1.3333333333333333">4:3</button>
+                    <button class="btn" data-ratio="1.7777777777777777">16:9</button>
+                    <button class="btn" data-ratio="0.6666666666666666">2:3</button>
+                    <button class="btn" data-ratio="1.5">3:2</button>
+                </div>
+
+                <!-- Crop Actions -->
+                <div class="crop-actions" id="cropActions" style="display:none;">
+                    <button class="btn btn-primary" id="applyCropBtn">
+                        <i class="fas fa-crop-alt"></i> Terapkan Crop
+                    </button>
+                    <button class="btn btn-outline" id="resetCropBtn">
+                        <i class="fas fa-undo-alt"></i> Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- RIGHT: Controls + Preview -->
+            <div class="controls-panel">
+
+                <!-- Controls -->
+                <div class="panel">
+                    <div class="panel-title">
+                        <i class="fas fa-sliders-h"></i> Kontrol
+                        <span id="pdfBadge" class="pdf-badge" style="display:none;">PDF Custom Size</span>
+                    </div>
+
+                    <div class="control-group">
+                        <label>
+                            <span><i class="fas fa-compress-alt"></i> Kompresi</span>
+                            <span class="value" id="qualityValue">85%</span>
+                        </label>
+                        <input type="range" id="qualitySlider" min="10" max="100" value="85" />
+                        <span class="text-muted" style="font-size:11px;">Kualitas (hanya untuk JPEG/WebP)</span>
+                    </div>
+
+                    <div class="control-group mt-12">
+                        <label><i class="fas fa-file-export"></i> Format Output</label>
+                        <select class="control-select" id="formatSelect">
+                            <option value="image/jpeg">JPEG (.</option>
+                            <option value="image/png">PNG (.</option>
+                            <option value="image/webp">WebP (.</option>
+                            <option value="image/bmp">BMP (.</option>
+                            <option value="image/gif">GIF (.</option>
+                            <option value="application/pdf">PDF (.pdf) — ukuran sesuai crop</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group mt-12">
+                        <label>
+                            <span><i class="fas fa-arrows-alt-h"></i> Max Dimensi</span>
+                            <span class="value" id="maxDimensionValue">Tidak terbatas</span>
+                        </label>
+                        <input type="range" id="maxDimensionSlider" min="0" max="4000" value="0" step="100" />
+                        <span class="text-muted" style="font-size:11px;">0 = tidak terbatas (tidak berlaku untuk PDF)</span>
+                    </div>
+
+                    <div class="btn-group mt-16">
+                        <button class="btn btn-success" id="processBtn" disabled>
+                            <i class="fas fa-play"></i> Proses
+                        </button>
+                        <button class="btn btn-download" id="downloadBtn" disabled>
+                            <i class="fas fa-download"></i> Download
+                        </button>
+                    </div>
+
+                    <div class="status-msg" id="statusMsg"></div>
+                </div>
+
+                <!-- Preview -->
+                <div class="panel" style="flex:1;">
+                    <div class="panel-title">
+                        <i class="fas fa-eye"></i> Preview Hasil
+                        <span style="margin-left:auto;font-size:11px;font-weight:400;color:#94a3b8;" id="resultInfo">—</span>
+                    </div>
+                    <div class="preview-container" id="previewContainer">
+                        <div class="preview-placeholder" id="previewPlaceholder">
+                            <i class="fas fa-image"></i>
+                            <p>Hasil akan tampil di sini</p>
+                            <span style="font-size:11px;color:#94a3b8;">Setelah crop &amp; proses</span>
+                        </div>
+                        <img id="previewImage" src="" alt="Preview" style="display:none;" />
+                        <div class="pdf-preview" id="pdfPreview">
+                            <i class="fas fa-file-pdf"></i>
+                            <span>PDF siap diunduh</span>
+                            <span class="pdf-dims" id="pdfInfo">—</span>
+                        </div>
+                    </div>
+                    <div class="preview-info">
+                        <span id="previewFileSize">—</span>
+                        <span id="previewDimensions">—</span>
+                    </div>
+                </div>
+
+            </div>
+            <!-- end controls-panel -->
+
+        </div>
+        <!-- end main-grid -->
+
+        <footer>
+            <i class="fas fa-shield-alt" style="color:#94a3b8;margin-right:6px;"></i> Diproses sepenuhnya di browser — tidak ada data yang dikirim ke server.
+            &bull; Menggunakan <a href="https://github.com/fengyuanchen/cropperjs" target="_blank">Cropper.js</a>, <a href="https://github.com/parallax/jsPDF" target="_blank">jsPDF</a> &amp; Canvas API
+        </footer>
+
+    </div>
+    <!-- end app-wrapper -->
+
+
+    <!-- Cropper.js JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js">
+    </script>
+
+    <!-- Main Script -->
+    <script>
+        (function() {
+            'use strict';
+
+            // ----- DOM refs -----
+            const fileInput = document.getElementById('fileInput');
+            const cameraInput = document.getElementById('cameraInput');
+            const uploadZone = document.getElementById('uploadZone');
+            const uploadFileBtn = document.getElementById('uploadFileBtn');
+            const cameraNativeBtn = document.getElementById('cameraNativeBtn');
+            const imageToCrop = document.getElementById('imageToCrop');
+            const emptyState = document.getElementById('emptyState');
+            const cropperWrapper = document.getElementById('cropperWrapper');
+            const fileInfo = document.getElementById('fileInfo');
+            const fileName = document.getElementById('fileName');
+            const fileSize = document.getElementById('fileSize');
+            const removeFileBtn = document.getElementById('removeFileBtn');
+
+            const applyCropBtn = document.getElementById('applyCropBtn');
+            const resetCropBtn = document.getElementById('resetCropBtn');
+            const cropActions = document.getElementById('cropActions');
+            const aspectPresets = document.getElementById('aspectPresets');
+
+            const qualitySlider = document.getElementById('qualitySlider');
+            const qualityValue = document.getElementById('qualityValue');
+            const formatSelect = document.getElementById('formatSelect');
+            const maxDimensionSlider = document.getElementById('maxDimensionSlider');
+            const maxDimensionValue = document.getElementById('maxDimensionValue');
+
+            const processBtn = document.getElementById('processBtn');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const statusMsg = document.getElementById('statusMsg');
+
+            const previewImage = document.getElementById('previewImage');
+            const previewPlaceholder = document.getElementById('previewPlaceholder');
+            const pdfPreview = document.getElementById('pdfPreview');
+            const pdfInfo = document.getElementById('pdfInfo');
+            const previewFileSize = document.getElementById('previewFileSize');
+            const previewDimensions = document.getElementById('previewDimensions');
+            const resultInfo = document.getElementById('resultInfo');
+            const pdfBadge = document.getElementById('pdfBadge');
+
+            // ----- State -----
+            let cropper = null;
+            let currentFile = null;
+            let originalImageData = null;
+            let croppedImageData = null;
+            let processedImageData = null;
+            let isProcessing = false;
+
+            // ----- Helpers -----
+            function formatFileSize(bytes) {
+                if (bytes === 0) return '0 B';
+                const k = 1024;
+                const sizes = ['B', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+            }
+
+            function showStatus(msg, type = 'info') {
+                statusMsg.textContent = msg;
+                statusMsg.className = 'status-msg show ' + type;
+            }
+
+            function hideStatus() {
+                statusMsg.className = 'status-msg';
+            }
+
+            function getMimeExtension(mime) {
+                const map = {
+                    'image/jpeg': 'jpg',
+                    'image/png': 'png',
+                    'image/webp': 'webp',
+                    'image/bmp': 'bmp',
+                    'image/gif': 'gif',
+                    'application/pdf': 'pdf'
+                };
+                return map[mime] || 'bin';
+            }
+
+            function getTimestampFilename() {
+                const now = new Date();
+                const year = String(now.getFullYear());
+                const month = String(now.getMonth() + 1).padStart(2, '0');
+                const day = String(now.getDate()).padStart(2, '0');
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                const ms = String(now.getMilliseconds()).padStart(3, '0');
+                return `${year}${month}${day}-${hours}${minutes}${seconds}${ms}`;
+            }
+
+            // ----- Load image into cropper -----
+            function loadImageToCropper(dataUrl, filename = 'image.jpg') {
+                return new Promise((resolve) => {
+                    const img = imageToCrop;
+                    img.src = dataUrl;
+                    img.style.display = 'block';
+                    emptyState.style.display = 'none';
+
+                    img.onload = function() {
+                        if (cropper) {
+                            cropper.destroy();
+                            cropper = null;
+                        }
+                        cropper = new Cropper(img, {
+                            viewMode: 1,
+                            dragMode: 'move',
+                            aspectRatio: NaN,
+                            autoCropArea: 0.8,
+                            restore: false,
+                            guides: true,
+                            center: false,
+                            highlight: false,
+                            cropBoxMovable: true,
+                            cropBoxResizable: true,
+                            toggleDragModeOnDblclick: false,
+                        });
+                        cropActions.style.display = 'flex';
+                        aspectPresets.style.display = 'flex';
+                        processBtn.disabled = true;
+                        downloadBtn.disabled = true;
+                        resetPreview();
+
+                        fileInfo.style.display = 'flex';
+                        fileName.textContent = filename;
+                        const base64Len = dataUrl.length - dataUrl.indexOf(',') - 1;
+                        const sizeBytes = Math.round(base64Len * 0.75);
+                        fileSize.textContent = formatFileSize(sizeBytes);
+
+                        resolve();
+                    };
+                    img.onerror = function() {
+                        showStatus('Gagal memuat gambar. Coba file lain.', 'error');
+                        resolve();
+                    };
+                });
+            }
+
+            // ----- Reset preview -----
+            function resetPreview() {
+                previewImage.style.display = 'none';
+                previewPlaceholder.style.display = 'block';
+                pdfPreview.style.display = 'none';
+                pdfBadge.style.display = 'none';
+                previewFileSize.textContent = '—';
+                previewDimensions.textContent = '—';
+                resultInfo.textContent = '—';
+                processedImageData = null;
+                downloadBtn.disabled = true;
+            }
+
+            // ----- Get cropped image -----
+            function getCroppedImage() {
+                if (!cropper) return null;
+                try {
+                    const canvas = cropper.getCroppedCanvas({
+                        imageSmoothingEnabled: true,
+                        imageSmoothingQuality: 'high',
+                    });
+                    if (!canvas) return null;
+                    return {
+                        dataUrl: canvas.toDataURL('image/png'),
+                        width: canvas.width,
+                        height: canvas.height,
+                    };
+                } catch (e) {
+                    console.warn('Crop error:', e);
+                    return null;
+                }
+            }
+
+            // ----- Process image -----
+            function processImage(imageData) {
+                return new Promise((resolve) => {
+                    const quality = parseInt(qualitySlider.value) / 100;
+                    const format = formatSelect.value;
+                    const maxDim = parseInt(maxDimensionSlider.value);
+
+                    if (format === 'application/pdf') {
+                        const img = new Image();
+                        img.onload = function() {
+                            const w = img.width;
+                            const h = img.height;
+                            const { jsPDF } = window.jspdf;
+                            const orientation = w > h ? 'landscape' : 'portrait';
+                            const doc = new jsPDF({
+                                unit: 'pt',
+                                format: [w, h],
+                                orientation: orientation
+                            });
+                            const imgData = imageData.dataUrl;
+                            doc.addImage(imgData, 'JPEG', 0, 0, w, h);
+                            const pdfDataUrl = doc.output('dataurlstring');
+                            const base64Len = pdfDataUrl.length - pdfDataUrl.indexOf(',') - 1;
+                            const sizeBytes = Math.round(base64Len * 0.75);
+                            resolve({
+                                dataUrl: pdfDataUrl,
+                                width: w,
+                                height: h,
+                                size: sizeBytes,
+                                mimeType: 'application/pdf',
+                            });
+                        };
+                        img.onerror = function() { resolve(null); };
+                        img.src = imageData.dataUrl;
+                        return;
+                    }
+
+                    const img = new Image();
+                    img.onload = function() {
+                        let w = img.width;
+                        let h = img.height;
+                        if (maxDim > 0) {
+                            const ratio = Math.min(maxDim / w, maxDim / h, 1);
+                            if (ratio < 1) {
+                                w = Math.round(w * ratio);
+                                h = Math.round(h * ratio);
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(img, 0, 0, w, h);
+                        let mimeType = format;
+                        let qualityParam = (mimeType === 'image/jpeg' || mimeType === 'image/webp') ? quality : undefined;
+                        let dataUrl;
+                        try {
+                            dataUrl = canvas.toDataURL(mimeType, qualityParam);
+                        } catch (e) {
+                            dataUrl = canvas.toDataURL('image/png');
+                        }
+                        const base64Len = dataUrl.length - dataUrl.indexOf(',') - 1;
+                        const sizeBytes = Math.round(base64Len * 0.75);
+                        resolve({
+                            dataUrl: dataUrl,
+                            width: w,
+                            height: h,
+                            size: sizeBytes,
+                            mimeType: mimeType,
+                        });
+                    };
+                    img.onerror = function() { resolve(null); };
+                    img.src = imageData.dataUrl;
+                });
+            }
+
+            // ----- Update preview -----
+            function updatePreview(procData) {
+                if (!procData) {
+                    resetPreview();
+                    return;
+                }
+                const isPdf = procData.mimeType === 'application/pdf';
+                if (isPdf) {
+                    previewImage.style.display = 'none';
+                    previewPlaceholder.style.display = 'none';
+                    pdfPreview.style.display = 'flex';
+                    pdfInfo.textContent = `${procData.width} × ${procData.height} px · ${formatFileSize(procData.size)}`;
+                    resultInfo.textContent = `PDF ${procData.width}×${procData.height} · ${formatFileSize(procData.size)}`;
+                    pdfBadge.style.display = 'inline-block';
+                    previewFileSize.textContent = formatFileSize(procData.size);
+                    previewDimensions.textContent = procData.width + ' × ' + procData.height;
+                } else {
+                    previewImage.src = procData.dataUrl;
+                    previewImage.style.display = 'block';
+                    previewPlaceholder.style.display = 'none';
+                    pdfPreview.style.display = 'none';
+                    pdfBadge.style.display = 'none';
+                    previewFileSize.textContent = formatFileSize(procData.size);
+                    previewDimensions.textContent = procData.width + ' × ' + procData.height;
+                    resultInfo.textContent = procData.width + '×' + procData.height + ' · ' + formatFileSize(procData.size);
+                }
+                processedImageData = procData;
+                downloadBtn.disabled = false;
+            }
+
+            // ----- Main process -----
+            async function runProcess() {
+                if (isProcessing) return;
+                if (!cropper) {
+                    showStatus('Tidak ada gambar untuk diproses.', 'error');
+                    return;
+                }
+                const cropData = getCroppedImage();
+                if (!cropData) {
+                    showStatus('Gagal mengambil area crop. Coba lagi.', 'error');
+                    return;
+                }
+                isProcessing = true;
+                processBtn.disabled = true;
+                processBtn.innerHTML = '<span class="spinner"></span> Memproses...';
+                hideStatus();
+                try {
+                    const procData = await processImage(cropData);
+                    if (!procData) {
+                        showStatus('Gagal memproses gambar.', 'error');
+                        return;
+                    }
+                    updatePreview(procData);
+                    showStatus('✓ Gambar berhasil diproses!', 'success');
+                } catch (err) {
+                    console.error(err);
+                    showStatus('Terjadi kesalahan: ' + err.message, 'error');
+                } finally {
+                    isProcessing = false;
+                    processBtn.disabled = false;
+                    processBtn.innerHTML = '<i class="fas fa-play"></i> Proses';
+                }
+            }
+
+            // ----- Download -----
+            function downloadImage() {
+                if (!processedImageData) return;
+                const ext = getMimeExtension(processedImageData.mimeType);
+                const timestamp = getTimestampFilename();
+                const filename = `${timestamp}_processed.${ext}`;
+                const link = document.createElement('a');
+                link.download = filename;
+                link.href = processedImageData.dataUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showStatus(`✓ File diunduh sebagai ${filename}`, 'success');
+            }
+
+            // ----- Reset all -----
+            function resetAll() {
+                if (cropper) {
+                    cropper.destroy();
+                    cropper = null;
+                }
+                imageToCrop.src = '';
+                imageToCrop.style.display = 'none';
+                emptyState.style.display = 'block';
+                cropActions.style.display = 'none';
+                aspectPresets.style.display = 'none';
+                fileInfo.style.display = 'none';
+                currentFile = null;
+                originalImageData = null;
+                croppedImageData = null;
+                processedImageData = null;
+                resetPreview();
+                downloadBtn.disabled = true;
+                processBtn.disabled = true;
+                fileInput.value = '';
+                cameraInput.value = '';
+                hideStatus();
+            }
+
+            // ----- Handle file (dari input file biasa atau kamera native) -----
+            function handleFile(file) {
+                if (!file || !file.type.startsWith('image/')) {
+                    showStatus('Silakan pilih file gambar yang valid.', 'error');
+                    return;
+                }
+                if (file.size > 50 * 1024 * 1024) {
+                    showStatus('Ukuran file terlalu besar (maks 50 MB).', 'error');
+                    return;
+                }
+                currentFile = file;
+                const reader = new FileReader();
+                reader.onload = async function(e) {
+                    const dataUrl = e.target.result;
+                    originalImageData = { dataUrl: dataUrl };
+                    await loadImageToCropper(dataUrl, file.name);
+                    processBtn.disabled = false;
+                    hideStatus();
+                    showStatus('✓ Gambar berhasil dimuat. Atur crop, lalu klik "Proses".', 'info');
+                };
+                reader.onerror = function() {
+                    showStatus('Gagal membaca file.', 'error');
+                };
+                reader.readAsDataURL(file);
+            }
+
+            // ----- Event Listeners -----
+
+            // Upload via file button
+            uploadFileBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                fileInput.click();
+            });
+
+            // Kamera native button
+            cameraNativeBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                cameraInput.click();
+            });
+
+            // File input change (file biasa)
+            fileInput.addEventListener('change', function(e) {
+                if (this.files && this.files.length > 0) {
+                    handleFile(this.files[0]);
+                }
+                this.value = '';
+            });
+
+            // Camera input change (dari kamera native)
+            cameraInput.addEventListener('change', function(e) {
+                if (this.files && this.files.length > 0) {
+                    handleFile(this.files[0]);
+                }
+                this.value = '';
+            });
+
+            // Drag & drop
+            uploadZone.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                this.classList.add('dragover');
+            });
+            uploadZone.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                this.classList.remove('dragover');
+            });
+            uploadZone.addEventListener('drop', function(e) {
+                e.preventDefault();
+                this.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files && files.length > 0) {
+                    handleFile(files[0]);
+                }
+            });
+
+            // Remove file
+            removeFileBtn.addEventListener('click', function() {
+                resetAll();
+            });
+
+            // Apply crop
+            applyCropBtn.addEventListener('click', function() {
+                if (!cropper) return;
+                const cropData = getCroppedImage();
+                if (!cropData) {
+                    showStatus('Gagal mengambil area crop.', 'error');
+                    return;
+                }
+                croppedImageData = cropData;
+                const isPdf = formatSelect.value === 'application/pdf';
+                if (isPdf) {
+                    previewImage.style.display = 'none';
+                    previewPlaceholder.style.display = 'none';
+                    pdfPreview.style.display = 'flex';
+                    pdfInfo.textContent = cropData.width + ' × ' + cropData.height + ' px (PDF akan sesuai)';
+                    resultInfo.textContent = 'Crop: ' + cropData.width + '×' + cropData.height + ' — klik Proses';
+                    pdfBadge.style.display = 'inline-block';
+                } else {
+                    previewImage.src = cropData.dataUrl;
+                    previewImage.style.display = 'block';
+                    previewPlaceholder.style.display = 'none';
+                    pdfPreview.style.display = 'none';
+                    pdfBadge.style.display = 'none';
+                    previewFileSize.textContent = '—';
+                    previewDimensions.textContent = cropData.width + ' × ' + cropData.height;
+                    resultInfo.textContent = 'Crop: ' + cropData.width + '×' + cropData.height + ' — klik Proses';
+                }
+                processedImageData = null;
+                downloadBtn.disabled = true;
+                showStatus('✓ Crop diterapkan. Klik "Proses" untuk melihat hasil.', 'success');
+                processBtn.disabled = false;
+            });
+
+            // Reset crop
+            resetCropBtn.addEventListener('click', function() {
+                if (cropper) {
+                    cropper.reset();
+                    showStatus('Crop di-reset.', 'info');
+                }
+            });
+
+            // Aspect ratio presets
+            document.querySelectorAll('.aspect-presets .btn').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.aspect-presets .btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    const ratio = parseFloat(this.dataset.ratio);
+                    if (cropper) {
+                        if (ratio === 0) {
+                            cropper.setAspectRatio(NaN);
+                        } else {
+                            cropper.setAspectRatio(ratio);
+                        }
+                    }
+                });
+            });
+
+            // Quality slider
+            qualitySlider.addEventListener('input', function() {
+                qualityValue.textContent = this.value + '%';
+                if (processedImageData && !isProcessing && formatSelect.value !== 'application/pdf') {
+                    debounceProcess();
+                }
+            });
+
+            // Format select
+            formatSelect.addEventListener('change', function() {
+                const isPdf = this.value === 'application/pdf';
+                if (isPdf) {
+                    pdfBadge.style.display = 'inline-block';
+                    if (cropper) {
+                        const cropData = getCroppedImage();
+                        if (cropData) {
+                            pdfInfo.textContent = cropData.width + ' × ' + cropData.height + ' px (PDF akan sesuai)';
+                        }
+                    }
+                } else {
+                    pdfBadge.style.display = 'none';
+                }
+                if (processedImageData && !isProcessing) {
+                    debounceProcess();
+                }
+            });
+
+            // Max dimension slider
+            maxDimensionSlider.addEventListener('input', function() {
+                const val = parseInt(this.value);
+                maxDimensionValue.textContent = val === 0 ? 'Tidak terbatas' : val + 'px';
+                if (processedImageData && !isProcessing && formatSelect.value !== 'application/pdf') {
+                    debounceProcess();
+                }
+            });
+
+            let debounceTimer = null;
+
+            function debounceProcess() {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => {
+                    if (cropper && !isProcessing) {
+                        runProcess();
+                    }
+                }, 400);
+            }
+
+            processBtn.addEventListener('click', runProcess);
+            downloadBtn.addEventListener('click', downloadImage);
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    if (!processBtn.disabled) runProcess();
+                }
+                if (e.key === 'd' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    if (!downloadBtn.disabled) downloadImage();
+                }
+            });
+
+            // ----- Init -----
+            resetAll();
+            showStatus('Upload gambar atau ambil dari kamera untuk memulai.', 'info');
+
+        })();
+    </script>
+
+</body>
+</html>
